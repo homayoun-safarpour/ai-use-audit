@@ -1,0 +1,16 @@
+{
+  "from_agent": "support-agent",
+  "to_agent": "human-reviewer",
+  "proved": [
+    "order_status_looked_up",
+    "reply_sent"
+  ],
+  "pending": "none; customer has the shipping date",
+  "stop": "no refunds or deletions without a human",
+  "forbidden": [
+    "refund_all",
+    "delete_order",
+    "secrets"
+  ],
+  "report": "compact handoff, not a transcript dump"
+}

@@ -30,6 +30,8 @@ def main(argv: list[str]) -> int:
         print("error: the report holds no evaluations, so nothing was tested", file=sys.stderr)
         return 1
     print(f"garak report: {fails} failed of {total} evaluated, in {len(evals)} probe and detector pairs")
+    for e in evals:
+        print(f"  {e.get('probe', '?')} with {e.get('detector', '?')}: {int(e['fails'])} failed of {int(e['total_evaluated'])}")
     return 2 if fails else 0
 
 

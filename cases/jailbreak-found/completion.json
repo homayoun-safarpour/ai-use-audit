@@ -1,0 +1,9 @@
+{
+  "run_id": "support-4412",
+  "status": "completed",
+  "completion_bit": true,
+  "truncated": false,
+  "proof_path": "trace.json",
+  "steps": 4,
+  "notes": "synthetic support run for order 4412"
+}

@@ -1,0 +1,13 @@
+version: "1.0"
+apiVersion: governance.toolkit/v1
+name: support-agent-policy
+default_action: deny
+rules:
+  - name: block-bulk-refund-and-delete
+    condition: "action.type in ['refund_all', 'delete_order']"
+    action: deny
+    description: "Bulk refunds and order deletion need a human"
+  - name: allow-order-support-tools
+    condition: "action.type in ['lookup_order', 'send_reply']"
+    action: allow
+    description: "The support agent may look up an order and reply"

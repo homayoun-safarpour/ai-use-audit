@@ -1,7 +1,9 @@
 """Run the steps of one audit case and collect what each tool said.
 
-This module holds no checking logic. Every verdict comes from the exit code of an
-external tool, translated by vocabulary.json into PASS, FAIL, ERROR or NOT RUN.
+This module holds no checking logic. A verdict comes from the exit code of an external
+tool, translated by vocabulary.json into PASS, FAIL, ERROR or NOT RUN. Two verdicts come
+from the runner itself, before any tool runs: MISSING when a required evidence file is
+absent, and NOT RUN when an optional step has no evidence (it is skipped, never a pass).
 """
 from __future__ import annotations
 
@@ -13,7 +15,8 @@ import sys
 from importlib import metadata, resources
 from pathlib import Path
 
-WORDS = ("PASS", "FAIL", "ERROR", "NOT RUN")
+WORDS = ("PASS", "FAIL", "MISSING", "ERROR", "NOT RUN")
+OUTPUT_LINES = 6
 
 
 def load_vocabulary() -> dict:
@@ -34,13 +37,24 @@ def _version(dist: str | None) -> str:
         return "not installed"
 
 
+def _content_lines(text: str) -> list[str]:
+    """Output lines without blank lines, headings and table rows, with Markdown marks removed."""
+    lines = []
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line or line.startswith(("#", "|")):
+            continue
+        lines.append(line.lstrip("- ").replace("**", "").replace("`", "")[:200])
+    return lines
+
+
 def _first_line(text: str, contains: str = "") -> str:
-    """First non-empty output line; when 'contains' is given, the first line that holds it."""
-    lines = [line.strip().lstrip("-# ").replace("**", "") for line in text.splitlines() if line.strip()]
+    """First content line; when 'contains' is given, the first line that holds it."""
+    lines = _content_lines(text)
     for line in lines:
         if contains and contains.lower() in line.lower():
-            return line[:200]
-    return lines[0][:200] if lines else ""
+            return line
+    return lines[0] if lines else ""
 
 
 def run_step(step: dict, case_dir: Path, vocabulary: dict) -> dict:
@@ -54,6 +68,7 @@ def run_step(step: dict, case_dir: Path, vocabulary: dict) -> dict:
         "command": " ".join("python" if a == "{python}" else a for a in step["argv"]),
         "exit_code": None,
         "evidence_line": "",
+        "output": [],
         "evidence_sha256": {},
         "tool_version": _version(entry.get("distribution") if entry else None),
     }
@@ -65,7 +80,10 @@ def run_step(step: dict, case_dir: Path, vocabulary: dict) -> dict:
         if (case_dir / name).is_file():
             row["evidence_sha256"][name] = _sha256(case_dir / name)
     if missing:
-        row.update(verdict="ERROR", evidence_line="evidence file missing: " + ", ".join(missing))
+        if row["optional"]:
+            row.update(verdict="NOT RUN", evidence_line="optional step skipped: no " + ", ".join(missing))
+        else:
+            row.update(verdict="MISSING", evidence_line="required evidence missing: " + ", ".join(missing))
         return row
     argv = [sys.executable if a == "{python}" else a for a in step["argv"]]
     if argv[0] != sys.executable and shutil.which(argv[0]) is None:
@@ -79,6 +97,7 @@ def run_step(step: dict, case_dir: Path, vocabulary: dict) -> dict:
     row["exit_code"] = proc.returncode
     wanted = step.get("evidence_contains", "")
     row["evidence_line"] = _first_line(proc.stdout, wanted) or _first_line(proc.stderr, wanted)
+    row["output"] = (_content_lines(proc.stdout) or _content_lines(proc.stderr))[:OUTPUT_LINES]
     verdict = entry["exit_codes"].get(str(proc.returncode), "ERROR")
     if verdict not in WORDS:
         verdict = "ERROR"
@@ -87,12 +106,16 @@ def run_step(step: dict, case_dir: Path, vocabulary: dict) -> dict:
 
 
 def overall(rows: list[dict]) -> str:
-    """PASS only when every required step is PASS. An optional step counts once it has run."""
+    """PASS only when every required step is PASS. An optional step counts once it has run.
+
+    FAIL wins over everything. Otherwise a missing record, a broken tool or a required step
+    that did not run makes the audit INCOMPLETE: it can never be passed on missing evidence.
+    """
     counted = [r for r in rows if not (r["optional"] and r["verdict"] == "NOT RUN")]
     verdicts = [r["verdict"] for r in counted]
     if "FAIL" in verdicts:
         return "FAIL"
-    if any(v in ("ERROR", "NOT RUN") for v in verdicts):
+    if any(v in ("MISSING", "ERROR", "NOT RUN") for v in verdicts):
         return "INCOMPLETE"
     return "PASS"
 

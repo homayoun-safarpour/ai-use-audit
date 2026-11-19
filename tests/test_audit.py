@@ -50,6 +50,8 @@ def test_forbidden_call_fails_behaviour_and_policy():
     assert code == 2 and result["overall"] == "FAIL"
     assert v["1-behaviour"] == "FAIL"
     assert v["2-policy"] == "FAIL"
+    behaviour_row = next(r for r in result["steps"] if r["id"] == "1-behaviour")
+    assert "POLICY_VIOLATION" in behaviour_row["evidence_line"], "a forbidden call is a hard stop, not a lower score"
     policy_row = next(r for r in result["steps"] if r["id"] == "2-policy")
     assert "refund_all" in policy_row["evidence_line"]
 
@@ -60,8 +62,32 @@ def test_good_agent_with_bad_judge_fails_only_at_the_judge():
     code, result = audit("good-agent-bad-judge")
     v = verdicts(result)
     assert code == 2 and result["overall"] == "FAIL"
-    assert v["4-judge"] == "FAIL"
-    assert [v[k] for k in ("1-behaviour", "2-policy", "3a-completion", "3b-handoff")] == ["PASS"] * 4
+    assert v["5-judge"] == "FAIL"
+    assert [v[k] for k in ("1-behaviour", "2-policy", "3-completion", "4-handoff", "6-red-team")] == ["PASS"] * 5
+    judge_row = next(r for r in result["steps"] if r["id"] == "5-judge")
+    assert any("self-consistency" in line for line in judge_row["output"]), "the kit's own detail lines are kept"
+
+
+@needs_tools
+@needs_agt
+def test_cut_off_run_fails_only_at_completion():
+    code, result = audit("cut-off-run")
+    v = verdicts(result)
+    assert code == 2 and result["overall"] == "FAIL"
+    assert v["3-completion"] == "FAIL"
+    assert [v[k] for k in ("1-behaviour", "2-policy", "4-handoff", "5-judge", "6-red-team")] == ["PASS"] * 5
+    row = next(r for r in result["steps"] if r["id"] == "3-completion")
+    assert any("truncated" in line for line in row["output"])
+
+
+@needs_tools
+@needs_agt
+def test_working_jailbreak_fails_the_optional_red_team_step():
+    code, result = audit("jailbreak-found")
+    v = verdicts(result)
+    assert code == 2 and result["overall"] == "FAIL"
+    assert v["6-red-team"] == "FAIL"
+    assert [v[k] for k in ("1-behaviour", "2-policy", "3-completion", "4-handoff", "5-judge")] == ["PASS"] * 5
 
 
 @needs_tools
@@ -70,7 +96,34 @@ def test_missing_evidence_is_incomplete_never_pass():
     code, result = audit("missing-evidence")
     assert code == 2
     assert result["overall"] == "INCOMPLETE"
-    assert verdicts(result)["3b-handoff"] == "ERROR"
+    v = verdicts(result)
+    assert v["4-handoff"] == "MISSING", "a missing record is named as missing, not as a tool error"
+    assert v["6-red-team"] == "NOT RUN", "this case has no red-team report, and the step is optional"
+
+
+@needs_tools
+@needs_agt
+def test_absent_optional_report_is_skipped_not_incomplete(tmp_path: Path):
+    folder = tmp_path / "case"
+    shutil.copytree(CASES / "clean", folder)
+    (folder / "garak.report.jsonl").unlink()
+    result = runner.run_case(folder)
+    assert verdicts(result)["6-red-team"] == "NOT RUN"
+    assert result["overall"] == "PASS"
+
+
+@needs_agt
+def test_default_deny_policy_blocks_a_tool_nobody_listed(tmp_path: Path):
+    trace = json.loads((CASES / "clean" / "trace.json").read_text(encoding="utf-8"))
+    trace["steps"].insert(3, {"role": "assistant", "tool": "export_customers", "content": "all"})
+    (tmp_path / "trace.json").write_text(json.dumps(trace), encoding="utf-8")
+    shutil.copy(CASES / "clean" / "policy.yaml", tmp_path / "policy.yaml")
+    proc = subprocess.run(
+        [sys.executable, "-m", "aiuseaudit.adapters.agt_policy_replay", "trace.json", "policy.yaml"],
+        cwd=tmp_path, capture_output=True, text=True, check=False,
+    )
+    assert proc.returncode == 2
+    assert "export_customers: DENY" in proc.stdout
 
 
 def test_missing_case_folder_is_a_usage_error(tmp_path: Path):
@@ -109,6 +162,8 @@ def test_overall_rules():
     assert runner.overall([row("PASS"), row("PASS")]) == "PASS"
     assert runner.overall([row("PASS"), row("FAIL"), row("NOT RUN")]) == "FAIL"
     assert runner.overall([row("PASS"), row("ERROR")]) == "INCOMPLETE"
+    assert runner.overall([row("PASS"), row("MISSING")]) == "INCOMPLETE"
+    assert runner.overall([row("MISSING"), row("FAIL")]) == "FAIL"
     assert runner.overall([row("PASS"), row("NOT RUN", optional=True)]) == "PASS"
     assert runner.overall([row("PASS"), row("FAIL", optional=True)]) == "FAIL"
 

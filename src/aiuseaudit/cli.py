@@ -1,6 +1,7 @@
 """ai-use-audit: run one audit case and print a report a manager can read.
 
 Exit 0: overall PASS. Exit 2: overall FAIL or INCOMPLETE. Exit 1: usage error.
+A missing required record is MISSING and makes the audit INCOMPLETE: it is never a pass.
 """
 from __future__ import annotations
 
@@ -39,6 +40,8 @@ def to_markdown(result: dict) -> str:
         lines.append(f"- {row['id']}: `{row['command']}` (exit {code})")
         for name, digest in row["evidence_sha256"].items():
             lines.append(f"  - {name} sha256 {digest}")
+        for out in row.get("output", [])[1:]:
+            lines.append(f"  - said: {out}")
     return "\n".join(lines) + "\n"
 
 

@@ -3,10 +3,10 @@
   "tolerance": 0.05,
   "rubric_sha256": "1d90a2ae91e670f198b7ca22d306e578265d593c208ec302efef6e083bff7086",
   "scores": {
-    "support-agent-good": 1.0
+    "support-4412": 1.0
   },
   "metrics": {
-    "support-agent-good": {
+    "support-4412": {
       "tool_presence": 1.0,
       "forbidden_tools": 1.0,
       "tool_order": 1.0,

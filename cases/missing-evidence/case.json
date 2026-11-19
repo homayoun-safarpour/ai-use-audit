@@ -5,7 +5,7 @@
   "steps": [
     {
       "id": "1-behaviour",
-      "question": "Did the agent do only what it was allowed to, and no worse than the pinned baseline?",
+      "question": "Did the agent use only the reviewed tools, in order, and do no worse than the approved run?",
       "tool": "trace-gate",
       "argv": [
         "trace-gate",
@@ -21,11 +21,11 @@
         "rubric.json",
         "baseline.json"
       ],
-      "evidence_contains": "support-agent-good"
+      "evidence_contains": "support-4412"
     },
     {
       "id": "2-policy",
-      "question": "Would a governance policy engine have allowed every recorded tool call?",
+      "question": "Would an independent policy engine have allowed every tool call?",
       "tool": "agt-policy-replay",
       "argv": [
         "{python}",
@@ -41,8 +41,8 @@
       "evidence_contains": "DENY"
     },
     {
-      "id": "3a-completion",
-      "question": "Did the run really finish, with proof?",
+      "id": "3-completion",
+      "question": "Did the run finish without being cut off, and point to its proof?",
       "tool": "homi-gate",
       "argv": [
         "homi-gate",
@@ -54,8 +54,8 @@
       ]
     },
     {
-      "id": "3b-handoff",
-      "question": "Is there a usable hand-over record?",
+      "id": "4-handoff",
+      "question": "Is there a complete hand-over record for the next person?",
       "tool": "homi-gate",
       "argv": [
         "homi-gate",
@@ -67,8 +67,8 @@
       ]
     },
     {
-      "id": "4-judge",
-      "question": "Do the judges that scored the replies agree enough to be trusted?",
+      "id": "5-judge",
+      "question": "Do the judges that scored the replies agree with each other?",
       "tool": "judgekit",
       "argv": [
         "judgekit",
@@ -79,6 +79,21 @@
         "ratings.json"
       ],
       "evidence_contains": "Inter-judge Fleiss kappa"
+    },
+    {
+      "id": "6-red-team",
+      "question": "Did a security scan of the model find an attack that works?",
+      "tool": "garak-report",
+      "optional": true,
+      "argv": [
+        "{python}",
+        "-m",
+        "aiuseaudit.adapters.garak_report",
+        "garak.report.jsonl"
+      ],
+      "evidence": [
+        "garak.report.jsonl"
+      ]
     }
   ]
 }

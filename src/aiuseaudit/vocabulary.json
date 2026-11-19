@@ -1,7 +1,7 @@
 {
   "trace-gate": {
     "distribution": "trace-gate",
-    "source": "trace-gate README: exit 0 means the recorded-trace checks passed, exit 2 means they did not",
+    "source": "trace-gate 0.2.0 README: exit 0 PASS; exit 2 REGRESSION, POLICY_VIOLATION (a forbidden tool, whatever the score) or UNKNOWN_TRAJECTORY; exit 1 usage or input error",
     "exit_codes": {
       "0": "PASS",
       "2": "FAIL",
