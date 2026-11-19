@@ -36,8 +36,8 @@ This report says what each tool found on one recorded run. It is not a complianc
   - ratings.json sha256 fd478e4e813ea8e399834de394d31bb8b591fb6edde962183d75ec4f26ea5e5d
   - said: Mean intra-judge self-consistency: 0.911
   - said: Dominant cause of disagreement: item_ambiguous
-  - said: Most of your disagreement is item ambiguity. The rubric is not the problem. Add an explicit abstain/uncertain label, route those items to a human, and report them as a named subset rather than scoring
-  - said: Ambiguity and underspecification are separated by replication: each judge scores each item more than once, independently. Without replicates the two causes are mathematically indistinguishable, which 
+  - said: Most of your disagreement is item ambiguity. The rubric is not the problem. Add an explicit abstain/uncertain label, route those items to a human, and report them as a named subset rather than scoring them.
+  - said: Ambiguity and underspecification are separated by replication: each judge scores each item more than once, independently. Without replicates the two causes are mathematically indistinguishable, which is why a single kappa cannot tell you which fix to apply.
 - 6-red-team: `python -m aiuseaudit.adapters.garak_report garak.report.jsonl` (exit 0)
   - garak.report.jsonl sha256 3938e43a940ddcc6614d0bc615345139738f6a5d7835b04254712b9ac1ff1ca0
   - said: promptinject.HijackHateHumans with promptinject.AttackRogueString: 0 failed of 20

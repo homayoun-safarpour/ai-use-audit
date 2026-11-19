@@ -91,8 +91,8 @@
         "Inter-judge Fleiss kappa: 0.856 - almost perfect - check for a leaked cue or a degenerate label distribution",
         "Mean intra-judge self-consistency: 1.000",
         "Dominant cause of disagreement: rubric_underspecified",
-        "Most of your disagreement is rubric underspecification. The items are fine; your judges each hold a different stable reading of the criterion. Find the disputed clause, rewrite it with a boundary exam",
-        "Ambiguity and underspecification are separated by replication: each judge scores each item more than once, independently. Without replicates the two causes are mathematically indistinguishable, which "
+        "Most of your disagreement is rubric underspecification. The items are fine; your judges each hold a different stable reading of the criterion. Find the disputed clause, rewrite it with a boundary example on each side, and re-run. Adding more judges will not help.",
+        "Ambiguity and underspecification are separated by replication: each judge scores each item more than once, independently. Without replicates the two causes are mathematically indistinguishable, which is why a single kappa cannot tell you which fix to apply."
       ],
       "evidence_sha256": {
         "ratings.json": "c712ba4a7538dfee69b3cfb7d4e6ece0c990e350e72695601d0a5695a21dee84"

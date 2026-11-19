@@ -91,8 +91,8 @@
         "Inter-judge Fleiss kappa: 0.067 - slight - the panel is not measuring a shared construct; do not aggregate",
         "Mean intra-judge self-consistency: 0.911",
         "Dominant cause of disagreement: item_ambiguous",
-        "Most of your disagreement is item ambiguity. The rubric is not the problem. Add an explicit abstain/uncertain label, route those items to a human, and report them as a named subset rather than scoring",
-        "Ambiguity and underspecification are separated by replication: each judge scores each item more than once, independently. Without replicates the two causes are mathematically indistinguishable, which "
+        "Most of your disagreement is item ambiguity. The rubric is not the problem. Add an explicit abstain/uncertain label, route those items to a human, and report them as a named subset rather than scoring them.",
+        "Ambiguity and underspecification are separated by replication: each judge scores each item more than once, independently. Without replicates the two causes are mathematically indistinguishable, which is why a single kappa cannot tell you which fix to apply."
       ],
       "evidence_sha256": {
         "ratings.json": "fd478e4e813ea8e399834de394d31bb8b591fb6edde962183d75ec4f26ea5e5d"

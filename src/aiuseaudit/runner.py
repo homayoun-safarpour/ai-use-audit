@@ -44,7 +44,7 @@ def _content_lines(text: str) -> list[str]:
         line = raw.strip()
         if not line or line.startswith(("#", "|")):
             continue
-        lines.append(line.lstrip("- ").replace("**", "").replace("`", "")[:200])
+        lines.append(line.lstrip("- ").replace("**", "").replace("`", "")[:400])
     return lines
 
 
