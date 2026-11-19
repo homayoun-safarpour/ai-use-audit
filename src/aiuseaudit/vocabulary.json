@@ -1,0 +1,48 @@
+{
+  "trace-gate": {
+    "distribution": "trace-gate",
+    "source": "trace-gate README: exit 0 means the recorded-trace checks passed, exit 2 means they did not",
+    "exit_codes": {
+      "0": "PASS",
+      "2": "FAIL",
+      "1": "ERROR"
+    }
+  },
+  "homi-gate": {
+    "distribution": "homi-gate",
+    "source": "homi-gate README: no model in the loop, exit 0 or 1",
+    "exit_codes": {
+      "0": "PASS",
+      "1": "FAIL",
+      "2": "ERROR"
+    }
+  },
+  "judgekit": {
+    "distribution": "judge-reliability-kit",
+    "source": "judge-reliability-kit cli.py: returns 0 when inter-judge kappa is 0.6 or higher, else 1",
+    "exit_codes": {
+      "0": "PASS",
+      "1": "FAIL",
+      "2": "ERROR"
+    }
+  },
+  "agt-policy-replay": {
+    "distribution": "agentmesh_platform",
+    "source": "adapter in this repo around the Microsoft Agent Governance Toolkit policy engine: 0 all calls allowed, 2 a call denied, 1 error, 4 toolkit not installed",
+    "exit_codes": {
+      "0": "PASS",
+      "2": "FAIL",
+      "1": "ERROR",
+      "4": "NOT RUN"
+    }
+  },
+  "garak-report": {
+    "distribution": null,
+    "source": "adapter in this repo that reads a garak report file: 0 no failed evaluations, 2 one or more, 1 no evaluations found or unreadable",
+    "exit_codes": {
+      "0": "PASS",
+      "2": "FAIL",
+      "1": "ERROR"
+    }
+  }
+}

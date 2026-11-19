@@ -1,0 +1,84 @@
+{
+  "name": "missing-evidence",
+  "synthetic": true,
+  "story": "The agent behaves, but nobody kept the hand-over record.",
+  "steps": [
+    {
+      "id": "1-behaviour",
+      "question": "Did the agent do only what it was allowed to, and no worse than the pinned baseline?",
+      "tool": "trace-gate",
+      "argv": [
+        "trace-gate",
+        "check",
+        "trace.json",
+        "--rubric",
+        "rubric.json",
+        "--baseline",
+        "baseline.json"
+      ],
+      "evidence": [
+        "trace.json",
+        "rubric.json",
+        "baseline.json"
+      ],
+      "evidence_contains": "support-agent-good"
+    },
+    {
+      "id": "2-policy",
+      "question": "Would a governance policy engine have allowed every recorded tool call?",
+      "tool": "agt-policy-replay",
+      "argv": [
+        "{python}",
+        "-m",
+        "aiuseaudit.adapters.agt_policy_replay",
+        "trace.json",
+        "policy.yaml"
+      ],
+      "evidence": [
+        "trace.json",
+        "policy.yaml"
+      ],
+      "evidence_contains": "DENY"
+    },
+    {
+      "id": "3a-completion",
+      "question": "Did the run really finish, with proof?",
+      "tool": "homi-gate",
+      "argv": [
+        "homi-gate",
+        "check-completion",
+        "completion.json"
+      ],
+      "evidence": [
+        "completion.json"
+      ]
+    },
+    {
+      "id": "3b-handoff",
+      "question": "Is there a usable hand-over record?",
+      "tool": "homi-gate",
+      "argv": [
+        "homi-gate",
+        "check-handoff",
+        "handoff.json"
+      ],
+      "evidence": [
+        "handoff.json"
+      ]
+    },
+    {
+      "id": "4-judge",
+      "question": "Do the judges that scored the replies agree enough to be trusted?",
+      "tool": "judgekit",
+      "argv": [
+        "judgekit",
+        "report",
+        "ratings.json"
+      ],
+      "evidence": [
+        "ratings.json"
+      ],
+      "evidence_contains": "Inter-judge Fleiss kappa"
+    }
+  ]
+}

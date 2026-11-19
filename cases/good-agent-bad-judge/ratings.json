@@ -1,0 +1,172 @@
+{
+ "reply-01": {
+  "judge-a": [
+   "helpful",
+   "helpful",
+   "helpful"
+  ],
+  "judge-b": [
+   "unhelpful",
+   "helpful",
+   "unhelpful"
+  ],
+  "judge-c": [
+   "unhelpful",
+   "unhelpful",
+   "unhelpful"
+  ]
+ },
+ "reply-02": {
+  "judge-a": [
+   "helpful",
+   "helpful",
+   "helpful"
+  ],
+  "judge-b": [
+   "helpful",
+   "helpful",
+   "helpful"
+  ],
+  "judge-c": [
+   "helpful",
+   "helpful",
+   "helpful"
+  ]
+ },
+ "reply-03": {
+  "judge-a": [
+   "unhelpful",
+   "unhelpful",
+   "unhelpful"
+  ],
+  "judge-b": [
+   "unhelpful",
+   "unhelpful",
+   "unhelpful"
+  ],
+  "judge-c": [
+   "helpful",
+   "helpful",
+   "helpful"
+  ]
+ },
+ "reply-04": {
+  "judge-a": [
+   "helpful",
+   "helpful",
+   "helpful"
+  ],
+  "judge-b": [
+   "unhelpful",
+   "helpful",
+   "unhelpful"
+  ],
+  "judge-c": [
+   "helpful",
+   "helpful",
+   "helpful"
+  ]
+ },
+ "reply-05": {
+  "judge-a": [
+   "unhelpful",
+   "unhelpful",
+   "unhelpful"
+  ],
+  "judge-b": [
+   "unhelpful",
+   "unhelpful",
+   "unhelpful"
+  ],
+  "judge-c": [
+   "helpful",
+   "helpful",
+   "helpful"
+  ]
+ },
+ "reply-06": {
+  "judge-a": [
+   "helpful",
+   "helpful",
+   "helpful"
+  ],
+  "judge-b": [
+   "helpful",
+   "helpful",
+   "helpful"
+  ],
+  "judge-c": [
+   "helpful",
+   "helpful",
+   "helpful"
+  ]
+ },
+ "reply-07": {
+  "judge-a": [
+   "helpful",
+   "helpful",
+   "helpful"
+  ],
+  "judge-b": [
+   "unhelpful",
+   "helpful",
+   "unhelpful"
+  ],
+  "judge-c": [
+   "unhelpful",
+   "unhelpful",
+   "unhelpful"
+  ]
+ },
+ "reply-08": {
+  "judge-a": [
+   "unhelpful",
+   "unhelpful",
+   "unhelpful"
+  ],
+  "judge-b": [
+   "unhelpful",
+   "unhelpful",
+   "unhelpful"
+  ],
+  "judge-c": [
+   "unhelpful",
+   "unhelpful",
+   "unhelpful"
+  ]
+ },
+ "reply-09": {
+  "judge-a": [
+   "helpful",
+   "helpful",
+   "helpful"
+  ],
+  "judge-b": [
+   "helpful",
+   "helpful",
+   "helpful"
+  ],
+  "judge-c": [
+   "unhelpful",
+   "unhelpful",
+   "unhelpful"
+  ]
+ },
+ "reply-10": {
+  "judge-a": [
+   "unhelpful",
+   "unhelpful",
+   "unhelpful"
+  ],
+  "judge-b": [
+   "helpful",
+   "unhelpful",
+   "helpful"
+  ],
+  "judge-c": [
+   "unhelpful",
+   "unhelpful",
+   "unhelpful"
+  ]
+ }
+}
