@@ -3,6 +3,12 @@
     "distribution": "agent-trace-gate",
     "command": "trace-gate",
     "module": "trace_gate.cli",
+    "subcommands": {
+      "check": [
+        "--rubric",
+        "--baseline"
+      ]
+    },
     "source": "trace-gate 0.2.0 README: exit 0 PASS; exit 2 REGRESSION, POLICY_VIOLATION (a forbidden tool, whatever the score) or UNKNOWN_TRAJECTORY; exit 1 usage or input error",
     "exit_codes": {
       "0": "PASS",
@@ -14,6 +20,10 @@
     "distribution": "homi-gate",
     "command": "homi-gate",
     "module": "homi_gate",
+    "subcommands": {
+      "check-completion": [],
+      "check-handoff": []
+    },
     "source": "homi-gate 0.2.0 README: no model in the loop, exit 0 or 1",
     "exit_codes": {
       "0": "PASS",
@@ -25,6 +35,9 @@
     "distribution": "judge-reliability-kit",
     "command": "judge-reliability-kit",
     "module": "judge_reliability_kit.cli",
+    "subcommands": {
+      "report": []
+    },
     "source": "judge-reliability-kit 0.2.0 cli.py: returns 0 when inter-judge kappa is 0.6 or higher, else 1",
     "exit_codes": {
       "0": "PASS",
@@ -34,6 +47,7 @@
   },
   "agt-policy-replay": {
     "distribution": "agentmesh_platform",
+    "adapter": "aiuseaudit.adapters.agt_policy_replay",
     "source": "adapter in this repo around the Microsoft Agent Governance Toolkit policy engine: 0 all calls allowed, 2 a call denied, 1 error, 4 toolkit not installed",
     "exit_codes": {
       "0": "PASS",
@@ -44,6 +58,7 @@
   },
   "garak-report": {
     "distribution": null,
+    "adapter": "aiuseaudit.adapters.garak_report",
     "source": "adapter in this repo that reads a garak report file: 0 no failed evaluations, 2 one or more, 1 no evaluations found or unreadable",
     "exit_codes": {
       "0": "PASS",

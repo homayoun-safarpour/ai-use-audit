@@ -2,7 +2,7 @@
 
 A clean agent trace is not enough. An agent can do exactly what it was allowed to do and still be scored by judges that do not agree with each other, or finish without leaving a hand-over record. Each of those failures is caught by a different tool, each tool speaks its own exit codes, and nobody reads six outputs.
 
-`ai-use-audit` runs one recorded agent run through six existing gates, in order, and prints one report a manager can read. It adds no checking logic of its own. A verdict is the exit code of an external tool, translated into **PASS, FAIL, ERROR** or **NOT RUN**. The runner itself says only two things, before any tool starts: **MISSING** when a required record is absent, and **NOT RUN** when an optional step has no evidence.
+`ai-use-audit` runs one recorded agent run through six existing gates, in order, and prints one report a manager can read. It adds no checking logic of its own. A verdict is the exit code of an external tool, or an ERROR the audit gives before it starts a tool whose step is not allowed, translated into **PASS, FAIL, ERROR** or **NOT RUN**. The runner itself says only two things, before any tool starts: **MISSING** when a required record is absent, and **NOT RUN** when an optional step has no evidence.
 
 This report is not a compliance certificate. It says what each tool found on one recorded run.
 
@@ -65,17 +65,19 @@ All six are synthetic. The story: a support agent looks up order 4412 and replie
 
 `src/aiuseaudit/vocabulary.json` maps each tool's exit codes to the words, with the source of each mapping. The rules that never bend:
 
-- A required record that is absent is **MISSING**, and the tool is not started. The audit is then INCOMPLETE, never PASS.
+- A required record that is absent is **MISSING**, and the tool is not started. The audit is then INCOMPLETE, or FAIL if another gate failed, never PASS.
 - A tool that is not installed is **NOT RUN**, never PASS.
-- Each gate runs as `python -m <module>` with the Python that runs the audit, never as whatever command comes first on the computer's PATH. The report names the version of each tool that ran.
-- A case file can only start the gates named in the vocabulary and the adapters of this package. Any other command is **ERROR**, and nothing is started.
+- Each gate runs as `python -E -P -m <module>` with the Python that runs the audit, never as whatever command comes first on the computer's PATH, and never from a module placed in the case folder. The report shows that command and names the version of each tool that ran.
+- A case file can only start the checking subcommand of each gate (`trace-gate check`, `homi-gate check-completion` and `check-handoff`, `judge-reliability-kit report`) and the two adapters of this package, with only the files listed as its evidence. Any other command, flag or file is **ERROR**, and nothing is started.
+- Evidence files must stay inside the case folder. The files given to a tool are exactly the files whose sha256 the report keeps.
+- A case that lacks one of the five required gates is INCOMPLETE, never PASS.
 - An exit code that is not in the table is **ERROR**, never PASS.
 - An optional step with no evidence is **NOT RUN** and is skipped. Once it has run, its verdict counts like any other.
 - FAIL wins: a known failure is reported even when other evidence is also missing.
 
 ## Falsifier
 
-`python -m pytest -q` runs 25 tests. With the policy extra installed none is skipped; without it, the 8 that need the policy engine are skipped, and CI sets `AUA_REQUIRE_POLICY=1` so that a missing engine fails instead. The bad twins: `forbidden-call`, `cut-off-run`, `good-agent-bad-judge`, `jailbreak-found` and `missing-evidence` must each exit 2 with the named gate failing; a forbidden call must be `POLICY_VIOLATION`, not a lower score; a tool nobody listed must be denied by the default-deny policy; an absent optional report must be skipped, not counted; a missing case folder must exit 1; an unknown exit code and a tool that is not installed must never count as PASS. The end-to-end tests are skipped, with the reason printed, when the external tools are not installed. A skipped test is not a passed test.
+`python -m pytest -q` runs 32 tests. With the policy extra installed none is skipped; without it, only the 8 tests marked as needing the policy engine are skipped, and CI sets `AUA_REQUIRE_POLICY=1` so that a missing engine fails instead. The bad twins: `forbidden-call`, `cut-off-run`, `good-agent-bad-judge`, `jailbreak-found` and `missing-evidence` must each exit 2 with the named gate failing; a forbidden call must be `POLICY_VIOLATION`, not a lower score; a tool nobody listed must be denied by the default-deny policy; an absent optional report must be skipped, not counted; a missing case folder must exit 1; an unknown exit code and a tool that is not installed must never count as PASS. The end-to-end tests are skipped, with the reason printed, when the external tools are not installed. A skipped test is not a passed test.
 
 ## What was verified, and against what
 
@@ -94,5 +96,6 @@ All six are synthetic. The story: a support agent looks up order 4412 and replie
 
 - Gate 4 checks that the hand-over record is complete, not that it is true. In the `forbidden-call` case the record still says refunds are forbidden while the trace shows one, and gate 4 passes. Next: cross-check the record against the trace in `homi-gate`.
 - Gates 1 and 2 read the same trace. If the trace itself is incomplete, both can pass. Every report keeps the sha256 of each file it read, so a reviewer can see that all gates read the same run.
+- Some tools use one exit code for both a finding and a broken input: `trace-gate` exits 2 for a malformed rubric as well as for a regression, and `judge-reliability-kit` exits 1 for malformed ratings as well as for disagreement. The audit then says FAIL where ERROR would be more exact. It is never a pass. Next: let each tool give input errors their own exit code.
 - Gate 5 uses 10 replies. That is enough to show the method, not to qualify a judge panel.
 - Gate 6 with 0 failures in 30 attempts still allows a true failure rate of up to about 10 % (95 % upper bound).

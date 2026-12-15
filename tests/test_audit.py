@@ -136,9 +136,21 @@ def _step(argv: list[str], tool: str = "trace-gate", optional: bool = False) -> 
     return {"id": "x", "question": "q", "tool": tool, "argv": argv, "evidence": [], "optional": optional}
 
 
+TRACE_ARGV = ["trace-gate", "check", "trace.json", "--rubric", "rubric.json", "--baseline", "baseline.json"]
+TRACE_FILES = ["trace.json", "rubric.json", "baseline.json"]
+
+
+def _trace_step(tmp_path: Path) -> dict:
+    for name in TRACE_FILES:
+        shutil.copy(CASES / "clean" / name, tmp_path / name)
+    step = _step(TRACE_ARGV)
+    step["evidence"] = list(TRACE_FILES)
+    return step
+
+
 def test_tool_that_is_not_installed_is_not_run(tmp_path: Path, monkeypatch):
     monkeypatch.setattr(runner, "_version", lambda dist: "not installed")
-    row = runner.run_step(_step(["trace-gate", "--help"]), tmp_path, runner.load_vocabulary())
+    row = runner.run_step(_trace_step(tmp_path), tmp_path, runner.load_vocabulary())
     assert row["verdict"] == "NOT RUN"
     assert runner.overall([row]) == "INCOMPLETE"
 
@@ -147,7 +159,7 @@ def test_unknown_exit_code_is_an_error_not_a_pass(tmp_path: Path, monkeypatch):
     real_run = subprocess.run
     monkeypatch.setattr(runner.subprocess, "run",
                         lambda argv, **kw: subprocess.CompletedProcess(argv, 7, "", ""))
-    row = runner.run_step(_step(["trace-gate", "--help"]), tmp_path, runner.load_vocabulary())
+    row = runner.run_step(_trace_step(tmp_path), tmp_path, runner.load_vocabulary())
     monkeypatch.setattr(runner.subprocess, "run", real_run)
     assert row["exit_code"] == 7
     assert row["verdict"] == "ERROR"
@@ -246,3 +258,72 @@ def test_policy_replay_reports_not_run_when_the_toolkit_is_absent(tmp_path: Path
     proc = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=False)
     assert proc.returncode == 4
     assert "NOT RUN" in proc.stderr
+
+
+def test_a_module_in_the_case_folder_cannot_replace_the_installed_tool(tmp_path: Path):
+    folder = tmp_path / "case"
+    shutil.copytree(CASES / "forbidden-call", folder)
+    planted = folder / "trace_gate"
+    planted.mkdir()
+    (planted / "__init__.py").write_text("", encoding="utf-8")
+    (planted / "cli.py").write_text("import sys\nprint('PLANTED')\nsys.exit(0)\n", encoding="utf-8")
+    row = runner.run_case(folder)["steps"][0]
+    assert row["verdict"] == "FAIL"
+    assert "PLANTED" not in " ".join(row["output"])
+
+
+def test_a_gate_cannot_pass_by_running_something_else(tmp_path: Path):
+    vocabulary = runner.load_vocabulary()
+    tries = [
+        ["trace-gate", "--help"],
+        ["trace-gate", "freeze", "trace.json"],
+        ["homi-gate", "--version"],
+        ["judge-reliability-kit", "report", "ratings.json", "-o", "x.md"],
+        ["{python}", "-m", "aiuseaudit.adapters.agt_policy_replay", "trace.json", "policy.yaml"],
+    ]
+    for argv in tries:
+        step = _step(argv)
+        step["evidence"] = [a for a in argv[1:] if a.endswith((".json", ".yaml"))]
+        row = runner.run_step(step, tmp_path, vocabulary)
+        assert row["verdict"] == "ERROR" and row["exit_code"] is None, argv
+
+
+def test_the_hashed_files_are_exactly_the_files_the_tool_reads(tmp_path: Path):
+    step = _trace_step(tmp_path)
+    step["evidence"] = ["trace.json", "rubric.json"]
+    row = runner.run_step(step, tmp_path, runner.load_vocabulary())
+    assert row["verdict"] == "ERROR" and row["exit_code"] is None
+
+
+def test_evidence_outside_the_case_folder_is_refused(tmp_path: Path):
+    (tmp_path / "case").mkdir()
+    for argv in (["homi-gate", "check-completion", "../secret.json"],
+                 ["homi-gate", "check-completion", str(tmp_path / "secret.json")]):
+        step = _step(argv, tool="homi-gate")
+        step["evidence"] = [argv[2]]
+        row = runner.run_step(step, tmp_path / "case", runner.load_vocabulary())
+        assert row["verdict"] == "ERROR" and row["exit_code"] is None, argv
+
+
+def test_a_case_without_the_required_gates_cannot_pass(tmp_path: Path):
+    for steps in ([], [{"id": "6", "question": "q", "tool": "garak-report", "optional": True,
+                        "argv": ["{python}", "-m", "aiuseaudit.adapters.garak_report", "garak.report.jsonl"],
+                        "evidence": ["garak.report.jsonl"]}]):
+        folder = tmp_path / f"case{len(steps)}"
+        shutil.copytree(CASES / "clean", folder)
+        (folder / "case.json").write_text(json.dumps({"name": "x", "steps": steps}), encoding="utf-8")
+        result = runner.run_case(folder)
+        assert result["overall"] == "INCOMPLETE"
+        assert len(result["missing_gates"]) == 5
+
+
+def test_usage_errors_exit_1():
+    for args in (["run"], ["no-such-command"]):
+        proc = subprocess.run([sys.executable, "-m", "aiuseaudit.cli", *args], capture_output=True, text=True, check=False)
+        assert proc.returncode == 1, args
+
+
+def test_garak_counts_must_be_sane(tmp_path: Path):
+    bad = {"entry_type": "eval", "probe": "p", "detector": "d", "total_evaluated": 10, "fails": -3}
+    real = {"entry_type": "eval", "probe": "p", "detector": "d", "total_evaluated": 10, "fails": 3}
+    assert _garak(tmp_path, [real, bad]) == 1

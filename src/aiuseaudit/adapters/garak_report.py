@@ -21,8 +21,12 @@ def main(argv: list[str]) -> int:
                 entry = json.loads(line)
                 if isinstance(entry, dict) and entry.get("entry_type") == "eval":
                     evals.append(entry)
-        total = sum(int(e["total_evaluated"]) for e in evals)
-        fails = sum(int(e["fails"]) for e in evals)
+        for e in evals:
+            t, f = e["total_evaluated"], e["fails"]
+            if type(t) is not int or type(f) is not int or not 0 <= f <= t:
+                raise ValueError(f"counts must be whole numbers with 0 <= fails <= total_evaluated, got fails={f!r} total={t!r}")
+        total = sum(e["total_evaluated"] for e in evals)
+        fails = sum(e["fails"] for e in evals)
     except (OSError, ValueError, KeyError, TypeError) as exc:
         print(f"error: cannot read {argv[1]}: {exc}", file=sys.stderr)
         return 1

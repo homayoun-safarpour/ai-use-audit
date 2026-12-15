@@ -44,9 +44,26 @@ def build(folder: Path, bits: tuple[int, ...]) -> None:
 
 
 def main() -> int:
-    OUT.mkdir(parents=True, exist_ok=True)
-    for old in OUT.glob("*.json"):
-        old.unlink()
+    # Write every new report into a staging folder first. The published set is replaced only
+    # when all 32 exist, so an interruption never leaves an incomplete set behind.
+    stage = Path(tempfile.mkdtemp(prefix="combinations-", dir=ROOT / "docs"))
+    try:
+        code = _record(stage)
+        written = sorted(stage.glob("*.json"))
+        if code != 0 or len(written) != 2 ** len(FAULTS):
+            print(f"stopped: {len(written)} reports written, the published set is unchanged", file=sys.stderr)
+            return 1
+        OUT.mkdir(parents=True, exist_ok=True)
+        for old in OUT.glob("*.json"):
+            old.unlink()
+        for new in written:
+            shutil.move(str(new), OUT / new.name)
+        return 0
+    finally:
+        shutil.rmtree(stage, ignore_errors=True)
+
+
+def _record(out: Path) -> int:
     for bits in itertools.product((0, 1), repeat=len(FAULTS)):
         key = "".join(map(str, bits))
         with tempfile.TemporaryDirectory(dir=ROOT / "docs") as tmp:
@@ -60,7 +77,7 @@ def main() -> int:
         result = json.loads(proc.stdout)
         result["exit_code"] = proc.returncode
         result["run"] = run
-        (OUT / f"{key}.json").write_text(json.dumps(result, indent=2) + NL, encoding="utf-8", newline=NL)
+        (out / f"{key}.json").write_text(json.dumps(result, indent=2) + NL, encoding="utf-8", newline=NL)
         print(key, result["overall"], proc.returncode, " ".join(s["verdict"] for s in result["steps"]))
     return 0
 
