@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import shutil
 import subprocess
 import sys
 from importlib import metadata, resources
@@ -57,15 +56,77 @@ def _first_line(text: str, contains: str = "") -> str:
     return lines[0] if lines else ""
 
 
+# Python flags for every child: -E ignores PYTHONPATH, -P keeps the case folder off the module
+# search path, so a module placed in a case folder cannot replace the installed tool.
+CHILD_FLAGS = ["-E", "-P"]
+
+# The five gates every audit needs, as (tool, subcommand or adapter). Gate 6 is optional.
+REQUIRED_GATES = [
+    ("trace-gate", "check"),
+    ("agt-policy-replay", "aiuseaudit.adapters.agt_policy_replay"),
+    ("homi-gate", "check-completion"),
+    ("homi-gate", "check-handoff"),
+    ("judge-reliability-kit", "report"),
+]
+
+
+def _inside(case_dir: Path, name: object) -> bool:
+    """True when 'name' is a plain relative file name that stays inside the case folder."""
+    if not isinstance(name, str) or not name or Path(name).is_absolute():
+        return False
+    try:
+        (case_dir / name).resolve().relative_to(case_dir.resolve())
+    except ValueError:
+        return False
+    return True
+
+
+def _plan(step: dict, entry: dict, case_dir: Path) -> tuple[list[str], str, str]:
+    """Check a step against its vocabulary entry and return (argv to run, shown command, gate key).
+
+    Raises ValueError with a reason when the step may not run. Nothing has been started then.
+    """
+    argv = step.get("argv")
+    if not isinstance(argv, list) or not argv or not all(isinstance(a, str) for a in argv):
+        raise ValueError("argv must be a non-empty list of words")
+    evidence = step.get("evidence", [])
+    if not isinstance(evidence, list) or not all(_inside(case_dir, n) for n in evidence):
+        raise ValueError("every evidence name must be a relative file name inside the case folder")
+    if entry.get("module"):
+        if argv[0] != entry.get("command"):
+            raise ValueError(f"{argv[0]} is not the command of {step['tool']}; the audit runs only the tools in its vocabulary")
+        if len(argv) < 2 or argv[1] not in entry.get("subcommands", {}):
+            raise ValueError(f"{step['tool']} may only run {sorted(entry.get('subcommands', {}))}")
+        key, rest, flags = argv[1], argv[2:], entry["subcommands"][argv[1]]
+        run = [sys.executable, *CHILD_FLAGS, "-m", entry["module"], argv[1], *rest]
+        shown = ["python", *CHILD_FLAGS, "-m", entry["module"], argv[1], *rest]
+    elif entry.get("adapter"):
+        if argv[:3] != ["{python}", "-m", entry["adapter"]]:
+            raise ValueError(f"{step['tool']} may only run python -m {entry['adapter']}")
+        key, rest, flags = entry["adapter"], argv[3:], []
+        run = [sys.executable, *CHILD_FLAGS, "-m", entry["adapter"], *rest]
+        shown = ["python", *CHILD_FLAGS, "-m", entry["adapter"], *rest]
+    else:
+        raise ValueError(f"no way to run {step['tool']!r}")
+    files = [a for a in rest if not a.startswith("-")]
+    bad_flags = [a for a in rest if a.startswith("-") and a not in flags]
+    if bad_flags:
+        raise ValueError(f"flags not allowed for this gate: {', '.join(bad_flags)}")
+    if sorted(files) != sorted(evidence):
+        raise ValueError("the files given to the tool must be exactly the evidence files, so the hashes name what it read")
+    return run, " ".join(shown), key
+
+
 def run_step(step: dict, case_dir: Path, vocabulary: dict) -> dict:
-    tool = step["tool"]
+    tool = step.get("tool")
     entry = vocabulary.get(tool)
     row = {
-        "id": step["id"],
-        "question": step["question"],
+        "id": step.get("id", "?"),
+        "question": step.get("question", ""),
         "tool": tool,
         "optional": bool(step.get("optional", False)),
-        "command": " ".join("python" if a == "{python}" else a for a in step["argv"]),
+        "command": "",
+        "gate": None,
         "exit_code": None,
         "evidence_line": "",
         "output": [],
@@ -74,6 +135,11 @@ def run_step(step: dict, case_dir: Path, vocabulary: dict) -> dict:
     }
     if entry is None:
         row.update(verdict="ERROR", evidence_line=f"no vocabulary entry for tool {tool!r}")
+        return row
+    try:
+        argv, row["command"], row["gate"] = _plan(step, entry, case_dir)
+    except ValueError as exc:
+        row.update(verdict="ERROR", evidence_line=f"not started: {exc}")
         return row
     missing = [name for name in step.get("evidence", []) if not (case_dir / name).is_file()]
     for name in step.get("evidence", []):
@@ -85,9 +151,8 @@ def run_step(step: dict, case_dir: Path, vocabulary: dict) -> dict:
         else:
             row.update(verdict="MISSING", evidence_line="required evidence missing: " + ", ".join(missing))
         return row
-    argv = [sys.executable if a == "{python}" else a for a in step["argv"]]
-    if argv[0] != sys.executable and shutil.which(argv[0]) is None:
-        row.update(verdict="NOT RUN", evidence_line=f"{argv[0]} is not installed")
+    if entry.get("module") and row["tool_version"] == "not installed":
+        row.update(verdict="NOT RUN", evidence_line=f"{entry.get('distribution')} is not installed")
         return row
     try:
         proc = subprocess.run(argv, cwd=case_dir, capture_output=True, text=True, timeout=120, check=False)
@@ -105,16 +170,19 @@ def run_step(step: dict, case_dir: Path, vocabulary: dict) -> dict:
     return row
 
 
-def overall(rows: list[dict]) -> str:
+def overall(rows: list[dict], missing_gates: list[str] | None = None) -> str:
     """PASS only when every required step is PASS. An optional step counts once it has run.
 
-    FAIL wins over everything. Otherwise a missing record, a broken tool or a required step
-    that did not run makes the audit INCOMPLETE: it can never be passed on missing evidence.
+    FAIL wins over everything. Otherwise a missing record, a broken tool, a required step
+    that did not run, a required gate the case does not contain, or a case where no step
+    counted makes the audit INCOMPLETE: it can never be passed on missing evidence.
     """
     counted = [r for r in rows if not (r["optional"] and r["verdict"] == "NOT RUN")]
     verdicts = [r["verdict"] for r in counted]
     if "FAIL" in verdicts:
         return "FAIL"
+    if not counted or missing_gates:
+        return "INCOMPLETE"
     if any(v in ("MISSING", "ERROR", "NOT RUN") for v in verdicts):
         return "INCOMPLETE"
     return "PASS"
@@ -122,12 +190,18 @@ def overall(rows: list[dict]) -> str:
 
 def run_case(case_dir: Path) -> dict:
     case = json.loads((case_dir / "case.json").read_text(encoding="utf-8"))
+    steps = case.get("steps") if isinstance(case, dict) else None
+    if not isinstance(steps, list) or not all(isinstance(s, dict) for s in steps):
+        raise ValueError("case.json must hold a list of steps")
     vocabulary = load_vocabulary()
-    rows = [run_step(step, case_dir, vocabulary) for step in case["steps"]]
+    rows = [run_step(step, case_dir, vocabulary) for step in steps]
+    present = {(r["tool"], r["gate"]) for r in rows if not r["optional"] and r["gate"]}
+    missing_gates = [f"{tool} {gate}" for tool, gate in REQUIRED_GATES if (tool, gate) not in present]
     return {
-        "case": case["name"],
+        "case": case.get("name", case_dir.name),
         "story": case.get("story", ""),
         "synthetic": bool(case.get("synthetic", False)),
         "steps": rows,
-        "overall": overall(rows),
+        "missing_gates": missing_gates,
+        "overall": overall(rows, missing_gates),
     }

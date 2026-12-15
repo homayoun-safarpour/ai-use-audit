@@ -19,9 +19,14 @@ def main(argv: list[str]) -> int:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             from agentmesh.governance import govern
-    except ImportError:
-        print("NOT RUN: agent-governance-toolkit is not installed", file=sys.stderr)
-        return 4
+    except ImportError as exc:
+        try:
+            import agentmesh  # noqa: F401  only asks whether the package itself is there
+        except ImportError:
+            print("NOT RUN: agent-governance-toolkit is not installed", file=sys.stderr)
+            return 4
+        print(f"error: the policy engine is installed but broken: {exc}", file=sys.stderr)
+        return 1
     try:
         trace = json.loads(Path(argv[1]).read_text(encoding="utf-8"))
         calls = [s["tool"] for s in trace["steps"] if s.get("role") == "assistant" and s.get("tool")]

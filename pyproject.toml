@@ -4,16 +4,26 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ai-use-audit"
-version = "0.2.0"
+version = "0.3.0"
 description = "Run one recorded agent run through existing gates and print one report a manager can read."
 readme = "README.md"
 requires-python = ">=3.11"
 license = {text = "MIT"}
 authors = [{name = "Homayoun Safarpour"}]
-dependencies = []
+dependencies = [
+  "agent-trace-gate>=0.2.0",
+  "homi-gate>=0.2.0",
+  "judge-reliability-kit>=0.2.0",
+]
 
 [project.optional-dependencies]
+policy = ["agent-governance-toolkit[full]>=3.7,<4"]
 dev = ["pytest"]
+
+[project.urls]
+Homepage = "https://github.com/homayoun-safarpour/ai-use-audit"
+Repository = "https://github.com/homayoun-safarpour/ai-use-audit"
+Issues = "https://github.com/homayoun-safarpour/ai-use-audit/issues"
 
 [project.scripts]
 ai-use-audit = "aiuseaudit.cli:main"

@@ -40,13 +40,23 @@ def to_markdown(result: dict) -> str:
         lines.append(f"- {row['id']}: `{row['command']}` (exit {code})")
         for name, digest in row["evidence_sha256"].items():
             lines.append(f"  - {name} sha256 {digest}")
-        for out in row.get("output", [])[1:]:
-            lines.append(f"  - said: {out}")
+        for out in row.get("output", []):
+            if out != row["evidence_line"]:
+                lines.append(f"  - said: {out}")
+    if result.get("missing_gates"):
+        lines += ["", "Required gates this case does not contain: " + ", ".join(result["missing_gates"]) + "."]
     return "\n".join(lines) + "\n"
 
 
+class _Parser(argparse.ArgumentParser):
+    def error(self, message: str) -> None:  # a usage error exits 1, as the README says
+        self.print_usage(sys.stderr)
+        print(f"error: {message}", file=sys.stderr)
+        raise SystemExit(1)
+
+
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="ai-use-audit", description=__doc__.splitlines()[0])
+    parser = _Parser(prog="ai-use-audit", description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
     run = sub.add_parser("run", help="run every step of one case folder")
     run.add_argument("case", type=Path, help="folder that holds case.json and its evidence files")
@@ -57,7 +67,11 @@ def main(argv: list[str] | None = None) -> int:
     if not (args.case / "case.json").is_file():
         print(f"error: no case.json in {args.case}", file=sys.stderr)
         return 1
-    result = run_case(args.case.resolve())
+    try:
+        result = run_case(args.case.resolve())
+    except ValueError as exc:  # includes a case.json that is not valid JSON
+        print(f"error: {args.case / 'case.json'}: {exc}", file=sys.stderr)
+        return 1
     text = json.dumps(result, indent=2) + "\n" if args.json else to_markdown(result)
     if args.out:
         args.out.write_text(text, encoding="utf-8", newline="\n")

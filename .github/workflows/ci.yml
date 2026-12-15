@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install with the policy extra
+        run: python -m pip install -e ".[dev,policy]"
+      - name: Tests, with no skip allowed
+        env:
+          AUA_REQUIRE_POLICY: "1"
+        run: python -m pytest -q -rs
+      - name: The README commands give the README exit codes
+        run: |
+          set -u
+          expect() { want=$1; shift; code=0; "$@" > /dev/null || code=$?; echo "$* -> $code"; test "$code" -eq "$want"; }
+          expect 0 ai-use-audit run cases/clean
+          expect 2 ai-use-audit run cases/good-agent-bad-judge
+          expect 2 ai-use-audit run cases/forbidden-call
+          expect 2 ai-use-audit run cases/cut-off-run
+          expect 2 ai-use-audit run cases/missing-evidence
+          expect 2 ai-use-audit run cases/jailbreak-found
+          expect 1 ai-use-audit run cases/no-such-case
