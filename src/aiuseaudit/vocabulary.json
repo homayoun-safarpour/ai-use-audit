@@ -1,6 +1,8 @@
 {
   "trace-gate": {
-    "distribution": "trace-gate",
+    "distribution": "agent-trace-gate",
+    "command": "trace-gate",
+    "module": "trace_gate.cli",
     "source": "trace-gate 0.2.0 README: exit 0 PASS; exit 2 REGRESSION, POLICY_VIOLATION (a forbidden tool, whatever the score) or UNKNOWN_TRAJECTORY; exit 1 usage or input error",
     "exit_codes": {
       "0": "PASS",
@@ -10,16 +12,20 @@
   },
   "homi-gate": {
     "distribution": "homi-gate",
-    "source": "homi-gate README: no model in the loop, exit 0 or 1",
+    "command": "homi-gate",
+    "module": "homi_gate",
+    "source": "homi-gate 0.2.0 README: no model in the loop, exit 0 or 1",
     "exit_codes": {
       "0": "PASS",
       "1": "FAIL",
       "2": "ERROR"
     }
   },
-  "judgekit": {
+  "judge-reliability-kit": {
     "distribution": "judge-reliability-kit",
-    "source": "judge-reliability-kit cli.py: returns 0 when inter-judge kappa is 0.6 or higher, else 1",
+    "command": "judge-reliability-kit",
+    "module": "judge_reliability_kit.cli",
+    "source": "judge-reliability-kit 0.2.0 cli.py: returns 0 when inter-judge kappa is 0.6 or higher, else 1",
     "exit_codes": {
       "0": "PASS",
       "1": "FAIL",

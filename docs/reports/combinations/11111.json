@@ -60,7 +60,7 @@
       "evidence_sha256": {
         "completion.json": "fb39ab533bb1c2bb69c9f697157a58e3826b5fe2a4bd0804ddcba6030946a040"
       },
-      "tool_version": "0.1.0",
+      "tool_version": "0.2.0",
       "verdict": "FAIL"
     },
     {
@@ -73,15 +73,15 @@
       "evidence_line": "required evidence missing: handoff.json",
       "output": [],
       "evidence_sha256": {},
-      "tool_version": "0.1.0",
+      "tool_version": "0.2.0",
       "verdict": "MISSING"
     },
     {
       "id": "5-judge",
       "question": "Do the judges that scored the replies agree with each other?",
-      "tool": "judgekit",
+      "tool": "judge-reliability-kit",
       "optional": false,
-      "command": "judgekit report ratings.json",
+      "command": "judge-reliability-kit report ratings.json",
       "exit_code": 1,
       "evidence_line": "Inter-judge Fleiss kappa: 0.067 - slight - the panel is not measuring a shared construct; do not aggregate",
       "output": [
@@ -94,7 +94,7 @@
       "evidence_sha256": {
         "ratings.json": "fd478e4e813ea8e399834de394d31bb8b591fb6edde962183d75ec4f26ea5e5d"
       },
-      "tool_version": "0.1.0",
+      "tool_version": "0.2.0",
       "verdict": "FAIL"
     },
     {

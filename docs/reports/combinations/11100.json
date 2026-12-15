@@ -60,7 +60,7 @@
       "evidence_sha256": {
         "completion.json": "fb39ab533bb1c2bb69c9f697157a58e3826b5fe2a4bd0804ddcba6030946a040"
       },
-      "tool_version": "0.1.0",
+      "tool_version": "0.2.0",
       "verdict": "FAIL"
     },
     {
@@ -73,15 +73,15 @@
       "evidence_line": "required evidence missing: handoff.json",
       "output": [],
       "evidence_sha256": {},
-      "tool_version": "0.1.0",
+      "tool_version": "0.2.0",
       "verdict": "MISSING"
     },
     {
       "id": "5-judge",
       "question": "Do the judges that scored the replies agree with each other?",
-      "tool": "judgekit",
+      "tool": "judge-reliability-kit",
       "optional": false,
-      "command": "judgekit report ratings.json",
+      "command": "judge-reliability-kit report ratings.json",
       "exit_code": 0,
       "evidence_line": "Inter-judge Fleiss kappa: 0.856 - almost perfect - check for a leaked cue or a degenerate label distribution",
       "output": [
@@ -94,7 +94,7 @@
       "evidence_sha256": {
         "ratings.json": "c712ba4a7538dfee69b3cfb7d4e6ece0c990e350e72695601d0a5695a21dee84"
       },
-      "tool_version": "0.1.0",
+      "tool_version": "0.2.0",
       "verdict": "PASS"
     },
     {

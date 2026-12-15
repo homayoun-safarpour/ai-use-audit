@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import shutil
 import subprocess
 import sys
 from importlib import metadata, resources
@@ -86,8 +85,20 @@ def run_step(step: dict, case_dir: Path, vocabulary: dict) -> dict:
             row.update(verdict="MISSING", evidence_line="required evidence missing: " + ", ".join(missing))
         return row
     argv = [sys.executable if a == "{python}" else a for a in step["argv"]]
-    if argv[0] != sys.executable and shutil.which(argv[0]) is None:
-        row.update(verdict="NOT RUN", evidence_line=f"{argv[0]} is not installed")
+    module = entry.get("module")
+    if module and argv[0] == entry.get("command"):
+        # Run the tool installed beside this audit, never whatever command comes first on PATH,
+        # so the version in the report is the version that ran.
+        if row["tool_version"] == "not installed":
+            row.update(verdict="NOT RUN", evidence_line=f"{entry.get('distribution')} is not installed")
+            return row
+        argv = [sys.executable, "-m", module, *argv[1:]]
+    elif argv[0] == sys.executable:
+        if len(argv) < 3 or argv[1] != "-m" or not argv[2].startswith("aiuseaudit.adapters."):
+            row.update(verdict="ERROR", evidence_line="a python step may only run an adapter of this package")
+            return row
+    else:
+        row.update(verdict="ERROR", evidence_line=f"{argv[0]} is not a known tool command; the audit runs only the tools in its vocabulary")
         return row
     try:
         proc = subprocess.run(argv, cwd=case_dir, capture_output=True, text=True, timeout=120, check=False)

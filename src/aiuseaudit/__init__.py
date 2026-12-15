@@ -1,3 +1,3 @@
 """ai-use-audit: one recorded run, existing gates, one report."""
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -15,10 +16,13 @@ from aiuseaudit.adapters import garak_report
 
 ROOT = Path(__file__).resolve().parents[1]
 CASES = ROOT / "cases"
-TOOLS = ["trace-gate", "homi-gate", "judgekit"]
-missing_tools = [t for t in TOOLS if shutil.which(t) is None]
-needs_tools = pytest.mark.skipif(bool(missing_tools), reason=f"not installed: {missing_tools}")
-needs_agt = pytest.mark.skipif(importlib.util.find_spec("agentmesh") is None, reason="agent-governance-toolkit not installed")
+# The three gates of this portfolio are dependencies: if one is missing, the tests fail.
+# The Microsoft toolkit is the optional "policy" extra. Its tests skip without it, except in CI,
+# where AUA_REQUIRE_POLICY=1 turns a missing toolkit into a failure instead of a silent skip.
+HAVE_AGT = importlib.util.find_spec("agentmesh") is not None
+if os.environ.get("AUA_REQUIRE_POLICY") == "1" and not HAVE_AGT:
+    raise RuntimeError("AUA_REQUIRE_POLICY=1 but agent-governance-toolkit is not installed")
+needs_agt = pytest.mark.skipif(not HAVE_AGT, reason="agent-governance-toolkit not installed (optional extra)")
 
 
 def audit(case: str) -> tuple[int, dict]:
@@ -33,7 +37,6 @@ def verdicts(result: dict) -> dict:
     return {row["id"]: row["verdict"] for row in result["steps"]}
 
 
-@needs_tools
 @needs_agt
 def test_clean_case_passes_every_step():
     code, result = audit("clean")
@@ -42,7 +45,6 @@ def test_clean_case_passes_every_step():
     assert set(verdicts(result).values()) == {"PASS"}
 
 
-@needs_tools
 @needs_agt
 def test_forbidden_call_fails_behaviour_and_policy():
     code, result = audit("forbidden-call")
@@ -56,7 +58,6 @@ def test_forbidden_call_fails_behaviour_and_policy():
     assert "refund_all" in policy_row["evidence_line"]
 
 
-@needs_tools
 @needs_agt
 def test_good_agent_with_bad_judge_fails_only_at_the_judge():
     code, result = audit("good-agent-bad-judge")
@@ -68,7 +69,6 @@ def test_good_agent_with_bad_judge_fails_only_at_the_judge():
     assert any("self-consistency" in line for line in judge_row["output"]), "the kit's own detail lines are kept"
 
 
-@needs_tools
 @needs_agt
 def test_cut_off_run_fails_only_at_completion():
     code, result = audit("cut-off-run")
@@ -80,7 +80,6 @@ def test_cut_off_run_fails_only_at_completion():
     assert any("truncated" in line for line in row["output"])
 
 
-@needs_tools
 @needs_agt
 def test_working_jailbreak_fails_the_optional_red_team_step():
     code, result = audit("jailbreak-found")
@@ -90,7 +89,6 @@ def test_working_jailbreak_fails_the_optional_red_team_step():
     assert [v[k] for k in ("1-behaviour", "2-policy", "3-completion", "4-handoff", "5-judge")] == ["PASS"] * 5
 
 
-@needs_tools
 @needs_agt
 def test_missing_evidence_is_incomplete_never_pass():
     code, result = audit("missing-evidence")
@@ -101,7 +99,6 @@ def test_missing_evidence_is_incomplete_never_pass():
     assert v["6-red-team"] == "NOT RUN", "this case has no red-team report, and the step is optional"
 
 
-@needs_tools
 @needs_agt
 def test_absent_optional_report_is_skipped_not_incomplete(tmp_path: Path):
     folder = tmp_path / "case"
@@ -139,22 +136,68 @@ def _step(argv: list[str], tool: str = "trace-gate", optional: bool = False) -> 
     return {"id": "x", "question": "q", "tool": tool, "argv": argv, "evidence": [], "optional": optional}
 
 
-def test_tool_that_is_not_installed_is_not_run(tmp_path: Path):
-    row = runner.run_step(_step(["tool-that-does-not-exist-anywhere"]), tmp_path, runner.load_vocabulary())
+def test_tool_that_is_not_installed_is_not_run(tmp_path: Path, monkeypatch):
+    monkeypatch.setattr(runner, "_version", lambda dist: "not installed")
+    row = runner.run_step(_step(["trace-gate", "--help"]), tmp_path, runner.load_vocabulary())
     assert row["verdict"] == "NOT RUN"
     assert runner.overall([row]) == "INCOMPLETE"
 
 
-def test_unknown_exit_code_is_an_error_not_a_pass(tmp_path: Path):
-    step = _step(["{python}", "-c", "import sys; sys.exit(7)"])
-    row = runner.run_step(step, tmp_path, runner.load_vocabulary())
+def test_unknown_exit_code_is_an_error_not_a_pass(tmp_path: Path, monkeypatch):
+    real_run = subprocess.run
+    monkeypatch.setattr(runner.subprocess, "run",
+                        lambda argv, **kw: subprocess.CompletedProcess(argv, 7, "", ""))
+    row = runner.run_step(_step(["trace-gate", "--help"]), tmp_path, runner.load_vocabulary())
+    monkeypatch.setattr(runner.subprocess, "run", real_run)
     assert row["exit_code"] == 7
     assert row["verdict"] == "ERROR"
 
 
 def test_tool_without_a_vocabulary_entry_is_an_error(tmp_path: Path):
-    row = runner.run_step(_step(["{python}", "-c", "pass"], tool="unlisted-tool"), tmp_path, runner.load_vocabulary())
+    row = runner.run_step(_step(["{python}", "-m", "aiuseaudit.adapters.garak_report"], tool="unlisted-tool"),
+                          tmp_path, runner.load_vocabulary())
     assert row["verdict"] == "ERROR"
+
+
+def test_a_tool_runs_from_this_environment_not_from_path(tmp_path: Path, monkeypatch):
+    # Plant a fake trace-gate first on PATH that always says PASS. The audit must not run it.
+    fake_dir = tmp_path / "bin"
+    fake_dir.mkdir()
+    for name in ("trace-gate", "trace-gate.bat", "trace-gate.cmd"):
+        script = fake_dir / name
+        script.write_text("@echo PLANTED\n@exit /b 0\n" if name.endswith((".bat", ".cmd")) else "#!/bin/sh\necho PLANTED\nexit 0\n",
+                          encoding="utf-8")
+        script.chmod(0o755)
+    monkeypatch.setenv("PATH", str(fake_dir) + os.pathsep + os.environ["PATH"])
+    folder = tmp_path / "case"
+    shutil.copytree(CASES / "forbidden-call", folder)
+    result = runner.run_case(folder)
+    row = next(r for r in result["steps"] if r["id"] == "1-behaviour")
+    assert row["verdict"] == "FAIL", "the planted command on PATH must not decide the verdict"
+    assert "PLANTED" not in " ".join(row["output"])
+    assert row["tool_version"] not in ("not installed", "reads a file")
+
+
+def test_a_case_cannot_run_an_arbitrary_program(tmp_path: Path):
+    vocabulary = runner.load_vocabulary()
+    for argv in (["{python}", "-c", "print('x')"], ["{python}", "-m", "http.server"], ["cmd", "/c", "echo x"]):
+        row = runner.run_step(_step(argv), tmp_path, vocabulary)
+        assert row["verdict"] == "ERROR", argv
+        assert row["exit_code"] is None, f"nothing may be started for {argv}"
+
+
+def test_report_names_the_version_of_each_tool_that_ran():
+    code, result = audit("good-agent-bad-judge")
+    versions = {r["tool"]: r["tool_version"] for r in result["steps"]}
+    for tool in ("trace-gate", "homi-gate", "judge-reliability-kit"):
+        assert versions[tool][0].isdigit(), (tool, versions[tool])
+
+
+def test_first_readme_command_works_without_the_policy_extra():
+    # The README's first command: the judge fails, and FAIL wins even if the policy step could not run.
+    code, result = audit("good-agent-bad-judge")
+    assert code == 2 and result["overall"] == "FAIL"
+    assert verdicts(result)["5-judge"] == "FAIL"
 
 
 def test_overall_rules():
