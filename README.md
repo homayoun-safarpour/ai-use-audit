@@ -8,6 +8,8 @@ This report is not a compliance certificate. It says what each tool found on one
 
 ## Stranger run
 
+The package is on PyPI: `python -m pip install ai-use-audit` installs the command and the three gates it runs. The example cases live in this repository, so the steps below clone it.
+
 ```bash
 git clone https://github.com/homayoun-safarpour/ai-use-audit
 cd ai-use-audit
