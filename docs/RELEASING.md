@@ -1,8 +1,10 @@
 # Releasing to PyPI
 
-The package is not on PyPI yet. The workflow `.github/workflows/publish.yml` is ready. It uses PyPI trusted publishing, so no long-lived PyPI password or token is stored anywhere.
+The package is on PyPI since 0.3.0 (16 December 2026): https://pypi.org/project/ai-use-audit/. The workflow `.github/workflows/publish.yml` publishes each release. It uses PyPI trusted publishing, so no long-lived PyPI password or token is stored anywhere.
 
 ## One-time set-up, by the owner
+
+This set-up is done. It is kept here as a record.
 
 1. On GitHub, open the repository settings, then Environments, and create an environment called `pypi`. Add yourself as a required reviewer, so no release is published without your click. GitHub lets repository administrators bypass this rule unless "Allow administrators to bypass configured protection rules" is switched off. Do this first: the PyPI step below trusts whatever runs in that environment.
 2. On PyPI, sign in and open "Publishing". Add a pending trusted publisher with these values:
