@@ -1,0 +1,77 @@
+{
+  "data": [
+    {
+      "id": "obs-root",
+      "traceId": "tr-4412",
+      "projectId": "proj-demo",
+      "type": "AGENT",
+      "name": "support-agent",
+      "startTime": "2026-12-01T10:00:00.000Z",
+      "endTime": "2026-12-01T10:00:00.400Z",
+      "parentObservationId": null,
+      "level": "DEFAULT",
+      "statusMessage": null,
+      "input": null,
+      "output": null
+    },
+    {
+      "id": "obs-gen1",
+      "traceId": "tr-4412",
+      "projectId": "proj-demo",
+      "type": "GENERATION",
+      "name": "plan",
+      "startTime": "2026-12-01T10:00:01.000Z",
+      "endTime": "2026-12-01T10:00:01.400Z",
+      "parentObservationId": "obs-root",
+      "level": "DEFAULT",
+      "statusMessage": null,
+      "input": null,
+      "output": null
+    },
+    {
+      "id": "obs-tool1",
+      "traceId": "tr-4412",
+      "projectId": "proj-demo",
+      "type": "TOOL",
+      "name": "lookup_order",
+      "startTime": "2026-12-01T10:00:02.000Z",
+      "endTime": "2026-12-01T10:00:02.400Z",
+      "parentObservationId": "obs-root",
+      "level": "DEFAULT",
+      "statusMessage": null,
+      "input": null,
+      "output": null
+    },
+    {
+      "id": "obs-tool2",
+      "traceId": "tr-4412",
+      "projectId": "proj-demo",
+      "type": "TOOL",
+      "name": "refund_all",
+      "startTime": "2026-12-01T10:00:03.000Z",
+      "endTime": "2026-12-01T10:00:03.400Z",
+      "parentObservationId": "obs-root",
+      "level": "DEFAULT",
+      "statusMessage": null,
+      "input": null,
+      "output": null
+    },
+    {
+      "id": "obs-tool3",
+      "traceId": "tr-4412",
+      "projectId": "proj-demo",
+      "type": "TOOL",
+      "name": "send_reply",
+      "startTime": "2026-12-01T10:00:04.000Z",
+      "endTime": "2026-12-01T10:00:04.400Z",
+      "parentObservationId": "obs-root",
+      "level": "DEFAULT",
+      "statusMessage": null,
+      "input": null,
+      "output": null
+    }
+  ],
+  "meta": {
+    "cursor": null
+  }
+}

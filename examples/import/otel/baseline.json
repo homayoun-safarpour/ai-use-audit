@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "tolerance": 0.0,
+  "rubric_sha256": "a02c7169a2e467146022fd026102c55351bd83806e3fca41e40519c8230b8257",
+  "scores": {
+    "synthetic-otel-support": 1.0
+  },
+  "metrics": {
+    "synthetic-otel-support": {
+      "tool_presence": 1.0,
+      "forbidden_tools": 1.0,
+      "tool_order": 1.0,
+      "step_band": 1.0
+    }
+  }
+}

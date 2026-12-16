@@ -27,6 +27,21 @@ python -m pip install -e ".[policy]"
 ai-use-audit run cases/clean                  # expect exit 0
 ```
 
+## Import a trace from Langfuse, LangSmith or OpenTelemetry
+
+A team that already records its agent in Langfuse, LangSmith or with OpenTelemetry can audit a run from an export, offline:
+
+```bash
+ai-use-audit import --from langfuse examples/import/langfuse/forbidden.json --out my-case \
+  --name support-4412 --declare-complete --synthetic \
+  --rubric cases/clean/rubric.json --baseline cases/clean/baseline.json --policy cases/clean/policy.yaml
+ai-use-audit run my-case        # expect exit 2: gate 1 FAILs on refund_all
+```
+
+`import` exits 0 when it wrote the case, whatever the verdict. With the policy extra installed, gate 2 also FAILs; without it, gate 2 is NOT RUN.
+
+An imported trace gives the tool calls, so it feeds gates 1 and 2. It has no completion record, hand-over record or judge ratings, so those gates stay MISSING and **an imported trace alone is never PASS**. The importer refuses anything it cannot read in full and then writes no folder. Field map, sources, refusals and the standards map: [docs/IMPORT.md](https://github.com/homayoun-safarpour/ai-use-audit/blob/master/docs/IMPORT.md).
+
 ## The six gates
 
 | Gate | Question a lead asks | Tool that answers | PASS does not prove | Related clause (relevance, not compliance) |
@@ -57,11 +72,15 @@ All six are synthetic. The story: a support agent looks up order 4412 and replie
 
 ## Exit codes
 
+For `ai-use-audit run`:
+
 | Exit | Meaning |
 |---|---|
 | 0 | Overall PASS: every required gate is PASS |
 | 2 | Overall FAIL (a gate failed) or INCOMPLETE (a gate is MISSING, ERROR or NOT RUN) |
 | 1 | Usage error, for example no `case.json` in the folder |
+
+`ai-use-audit import` exits 0 when it wrote a new case folder, whatever its verdict will be, and 1 when it refused the export.
 
 ## The vocabulary
 
@@ -79,7 +98,7 @@ All six are synthetic. The story: a support agent looks up order 4412 and replie
 
 ## Falsifier
 
-`python -m pytest -q` runs 32 tests. With the policy extra installed none is skipped; without it, only the 8 tests marked as needing the policy engine are skipped, and CI sets `AUA_REQUIRE_POLICY=1` so that a missing engine fails instead. The bad twins: `forbidden-call`, `cut-off-run`, `good-agent-bad-judge`, `jailbreak-found` and `missing-evidence` must each exit 2 with the named gate failing; a forbidden call must be `POLICY_VIOLATION`, not a lower score; a tool nobody listed must be denied by the default-deny policy; an absent optional report must be skipped, not counted; a missing case folder must exit 1; an unknown exit code and a tool that is not installed must never count as PASS. The end-to-end tests are skipped, with the reason printed, when the external tools are not installed. A skipped test is not a passed test.
+`python -m pytest -q` runs 81 tests. With the policy extra installed none is skipped; without it, only the 16 tests marked as needing the policy engine are skipped, and CI sets `AUA_REQUIRE_POLICY=1` so that a missing engine fails instead. The bad twins: `forbidden-call`, `cut-off-run`, `good-agent-bad-judge`, `jailbreak-found` and `missing-evidence` must each exit 2 with the named gate failing; a forbidden call must be `POLICY_VIOLATION`, not a lower score; a tool nobody listed must be denied by the default-deny policy; an absent optional report must be skipped, not counted; a missing case folder must exit 1; an unknown exit code and a tool that is not installed must never count as PASS; an imported trace alone must never be PASS, and every export the importer cannot read in full must be refused with no folder written. The end-to-end tests are skipped, with the reason printed, when the external tools are not installed. A skipped test is not a passed test.
 
 ## What was verified, and against what
 
