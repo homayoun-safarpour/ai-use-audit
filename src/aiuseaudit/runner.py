@@ -188,11 +188,32 @@ def overall(rows: list[dict], missing_gates: list[str] | None = None) -> str:
     return "PASS"
 
 
+def _check_import(case_dir: Path, imported: object) -> None:
+    """An imported case must still hold the trace it was built from, and name the same export."""
+    if not isinstance(imported, dict):
+        raise ValueError("'imported' must be an object")
+    try:
+        record = json.loads((case_dir / "import.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        raise ValueError("an imported case needs its import.json") from None
+    if not isinstance(record, dict):
+        raise ValueError("import.json must be an object")
+    for key in ("source", "export_sha256", "trace_sha256"):
+        if not imported.get(key) or record.get(key) != imported.get(key):
+            raise ValueError(f"case.json and import.json disagree on {key}")
+    trace = case_dir / "trace.json"
+    if not trace.is_file() or _sha256(trace) != record["trace_sha256"]:
+        raise ValueError("trace.json is not the trace that was imported")
+
+
 def run_case(case_dir: Path) -> dict:
     case = json.loads((case_dir / "case.json").read_text(encoding="utf-8"))
     steps = case.get("steps") if isinstance(case, dict) else None
     if not isinstance(steps, list) or not all(isinstance(s, dict) for s in steps):
         raise ValueError("case.json must hold a list of steps")
+    imported = case.get("imported")
+    if imported is not None:
+        _check_import(case_dir, imported)
     vocabulary = load_vocabulary()
     rows = [run_step(step, case_dir, vocabulary) for step in steps]
     present = {(r["tool"], r["gate"]) for r in rows if not r["optional"] and r["gate"]}
@@ -201,6 +222,7 @@ def run_case(case_dir: Path) -> dict:
         "case": case.get("name", case_dir.name),
         "story": case.get("story", ""),
         "synthetic": bool(case.get("synthetic", False)),
+        "imported": imported,
         "steps": rows,
         "missing_gates": missing_gates,
         "overall": overall(rows, missing_gates),

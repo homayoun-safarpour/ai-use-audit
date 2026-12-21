@@ -41,3 +41,6 @@ jobs:
           expect 2 ai-use-audit run cases/missing-evidence
           expect 2 ai-use-audit run cases/jailbreak-found
           expect 1 ai-use-audit run cases/no-such-case
+          expect 0 ai-use-audit import --from langfuse examples/import/langfuse/forbidden.json --out my-case --name support-4412 --declare-complete --synthetic --rubric cases/clean/rubric.json --baseline cases/clean/baseline.json --policy cases/clean/policy.yaml
+          expect 2 ai-use-audit run my-case
+          expect 1 ai-use-audit import --from langfuse examples/import/langfuse/forbidden.json --out my-case --name support-4412 --declare-complete
