@@ -414,3 +414,40 @@ def test_an_odd_export_file_name_is_shown_as_plain_text(tmp_path: Path):
     out = tmp_path / "case"
     assert cli("import", "--from", "langfuse", path, "--out", out, "--name", "x", "--declare-complete").returncode == 0
     assert "export: `[draft](notes).json`" in cli("run", out).stdout
+
+
+# --- start times that cannot be the order of events (found on public recordings, 22 Dec 2026) ----
+
+@pytest.mark.parametrize("source", ["langfuse", "langsmith"])
+def test_refuses_a_call_that_starts_before_its_parent(tmp_path: Path, source: str):
+    if source == "langfuse":
+        data = langfuse()
+        data["data"][3]["startTime"] = "2026-12-01T09:59:59.000Z"
+    else:
+        data = langsmith()
+        data[3]["start_time"] = "2026-12-01T09:59:59.000000"
+    err = refused(tmp_path, "--name", "x", "--declare-complete", export=data, source=source)
+    assert "before its parent" in err
+
+
+@pytest.mark.parametrize("source", ["langfuse", "langsmith"])
+def test_refuses_a_trace_that_was_stamped_when_it_was_saved(tmp_path: Path, source: str):
+    if source == "langfuse":
+        data = langfuse()
+        for item in data["data"]:
+            item["endTime"] = item["startTime"]
+    else:
+        data = langsmith()
+        for run in data:
+            run["end_time"] = run["start_time"]
+    err = refused(tmp_path, "--name", "x", "--declare-complete", export=data, source=source)
+    assert "stamped when the trace was saved" in err
+
+
+def test_one_instant_item_among_real_ones_is_fine(tmp_path: Path):
+    data = langfuse()
+    data["data"][2]["endTime"] = data["data"][2]["startTime"]
+    path = tmp_path / "export.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    proc = cli("import", "--from", "langfuse", path, "--out", tmp_path / "case", "--name", "x", "--declare-complete")
+    assert proc.returncode == 0, proc.stderr

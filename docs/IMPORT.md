@@ -37,6 +37,7 @@ Anything the importer cannot read in full is an error (exit 1), and no folder is
 - more than one trace in a file, two items with one id, or a parent that is not in the export (the export was cut);
 - a trace with no tool calls, a tool without a name, or a start time that is missing or not ISO 8601;
 - two tool calls that start at the same moment, because their order is then unknown;
+- start times that cannot be the order of events: an item that starts before its parent, or a trace in which every item starts and ends at the same moment, which means that the times were stamped when the trace was saved;
 - a Langfuse export whose `meta` says more pages follow (a `cursor`, or `page` below `totalPages`);
 - a parent that is not a string, a parent loop, or a LangSmith trace whose one root run is not the `trace_id`;
 - a start time without a time of day, or with more than 6 digits of a second;
@@ -72,6 +73,7 @@ Which part of a trace each gate reads, and which clause it gives evidence for. T
 
 ## Known limits
 
+- Start times can still be wrong without a visible sign, for example when two calls were saved in the wrong order. The importer then gives the order of the stamps.
 - The OpenTelemetry reader reads the OpenInference profile only. The OpenTelemetry GenAI semantic conventions (`gen_ai.*` attributes) are not read yet.
 - Tool arguments are parsed on your computer as part of the file (and trace-gate checks the form of the OpenTelemetry argument attributes), but they are not copied into `trace.json` and gates 1 and 2 do not use them: they decide on tool names, as they do for the shipped cases.
 - For OpenTelemetry the order is the order in which the model asked for the calls. When the tools ran in a different order, the import does not show it. Next: correlate the tool spans by call id and use their start times.
